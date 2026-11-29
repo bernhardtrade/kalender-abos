@@ -1,0 +1,41 @@
+name: Ortskalender veröffentlichen
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '23 * * * *'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: calendar-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '22'
+      - uses: actions/configure-pages@v6.0.0
+        id: pages
+      - name: Öffentlichen Kalender übernehmen
+        env:
+          PAGES_BASE: ${{ steps.pages.outputs.base_url }}
+        run: node sync-pages.mjs
+      - uses: actions/upload-pages-artifact@v5.0.0
+        with:
+          path: _site
+      - uses: actions/deploy-pages@v5.0.1
+        id: deployment

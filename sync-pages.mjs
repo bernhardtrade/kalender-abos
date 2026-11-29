@@ -1,0 +1,99 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
+
+const render = 'https://ortskalender-abnahme.onrender.com';
+const renderBase = render + '/abos';
+const staticBase = new URL(process.env.PAGES_BASE || 'https://bernhardtrade.github.io/kalender-abos').href.replace(/\/$/, '');
+const town = 'o/pettensiedel';
+const site = process.argv[2] || '_site';
+const sources = [
+  ['index.html', '/abos/', 'text/html', /Ortskalender öffnen/],
+  [town + '/index.html', '/abos/' + town + '/', 'text/html', /Veröffentlichte Termine/],
+  [town + '/calendar.ics', '/abos/' + town + '/calendar.ics', 'text/calendar', /^BEGIN:VCALENDAR\r?\n[\s\S]*\r?\nEND:VCALENDAR\r?\n$/],
+  ['assets/style.css', '/abos/assets/style.css', 'text/css', /font-family:\s*"Roboto Condensed"/],
+  ['assets/abo-termine.js', '/abos/assets/abo-termine.js', 'text/javascript', /showModal/],
+  ['impressum/index.html', '/legal', 'text/html', /<h1>Impressum<\/h1>/],
+  ['datenschutz/index.html', '/datenschutz', 'text/html', /<h1>Datenschutzerklärung<\/h1>/]
+];
+if (new URL(staticBase).protocol !== 'https:') throw new Error('GitHub Pages muss HTTPS verwenden.');
+
+async function sourceText([,path,mime,pattern]) {
+  const response = await fetch(render + path, {
+    redirect: 'error',
+    signal: AbortSignal.timeout(85_000),
+    headers: { 'Cache-Control': 'no-cache' }
+  });
+  if (!response.ok || !response.headers.get('content-type')?.startsWith(mime)) {
+    throw new Error('Quelle vorübergehend nicht abrufbar ' + path + ' (' + response.status + ')');
+  }
+  const text = await response.text();
+  if (!pattern.test(text)) throw new Error('Unerwarteter Inhalt ' + path);
+  return text;
+}
+
+function legalPaths(html) {
+  return html.replaceAll('href="' + render + '/legal"', 'href="' + staticBase + '/impressum/"')
+    .replaceAll('href="' + render + '/datenschutz"', 'href="' + staticBase + '/datenschutz/"');
+}
+
+function subscriptionHtml(html) {
+  const sourceAbo = renderBase.replace(/^https:/, 'webcal:');
+  const targetAbo = staticBase.replace(/^https:/, 'webcal:');
+  return legalPaths(html.replaceAll(renderBase, staticBase)
+    .replaceAll(sourceAbo, targetAbo)
+    .replaceAll(encodeURIComponent(sourceAbo), encodeURIComponent(targetAbo)))
+    .replace(/<script src="[^"]+\/assets\/abo-statistik\.js"[^>]*><\/script>/g, '')
+    .replace('<p>Seitenaufrufe und Abo-Klicks werden als Monatssummen gezählt.</p>', '');
+}
+
+function legalHtml(html) {
+  return legalPaths(html
+    .replaceAll('href="/legal"', 'href="' + staticBase + '/impressum/"')
+    .replaceAll('href="/datenschutz"', 'href="' + staticBase + '/datenschutz/"')
+    .replaceAll('href="/style.css"', 'href="' + staticBase + '/assets/style.css"')
+    .replaceAll('href="/"', 'href="' + staticBase + '/"')
+    .replace(/<nav class="site-nav"[^>]*>[\s\S]*?<\/nav>/,
+      '<nav class="site-nav" aria-label="Hauptnavigation"><a href="' + staticBase + '/' + town + '/">Ortskalender</a></nav>'));
+}
+
+const pagesPrivacy = `<h2>GitHub Pages</h2>
+<p>Die öffentliche Abo-Seite und der dort bereitgestellte Kalenderfeed werden über GitHub Pages von GitHub, Inc. bereitgestellt. Laut GitHub wird beim Besuch die IP-Adresse aus Sicherheitsgründen protokolliert und gespeichert. Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. f DSGVO. Das berechtigte Interesse ist die zuverlässige Bereitstellung der Abo-Seite und des Feeds. Informationen zu weiterer Verarbeitung und Drittlandübermittlungen stehen in der Datenschutzerklärung von GitHub.</p>
+<p><a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">Datenschutzerklärung von GitHub</a></p>`;
+
+let input;
+for (let attempt = 0; attempt < 4; attempt++) {
+  try {
+    const read = await Promise.all(sources.map(sourceText));
+    const [abo, ics] = await Promise.all([sourceText(sources[1]), sourceText(sources[2])]);
+    if (abo !== read[1] || ics !== read[2]) throw new Error('Kalender wurde zwischenzeitlich aktualisiert.');
+    input = read;
+    break;
+  } catch (error) {
+    if (attempt === 3) throw error;
+    await wait((attempt + 1) * 8_000);
+  }
+}
+
+const website = Object.fromEntries(sources.map(([name], index) => [name, input[index]]));
+for (const file of ['index.html', town + '/index.html']) website[file] = subscriptionHtml(website[file]);
+website['impressum/index.html'] = legalHtml(website['impressum/index.html']);
+website['datenschutz/index.html'] = legalHtml(website['datenschutz/index.html'])
+  .replace('<h1>Datenschutzerklärung</h1>', '<h1>Datenschutzerklärung</h1>' + pagesPrivacy)
+  .replace('Render Services, Inc. stellt die Website und den Kalenderfeed bereit.',
+    'Render Services, Inc. stellt die Terminverwaltung und die bisherige Abo-Adresse bereit.');
+website['.nojekyll'] = '';
+
+const calendarPage = website[town + '/index.html'];
+if (!calendarPage.includes(staticBase + '/' + town + '/calendar.ics') ||
+    !calendarPage.includes(staticBase + '/assets/abo-termine.js') ||
+    calendarPage.includes(renderBase) ||
+    calendarPage.includes('abo-statistik.js')) {
+  throw new Error('Abo-Links oder Kalenderdateien konnten nicht korrekt umgestellt werden.');
+}
+for (const [name, content] of Object.entries(website)) {
+  const file = join(site, name);
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, content);
+}
+console.log('Abo-Seite, Kalenderfeed, Impressum, Datenschutz und Webdateien exportiert.');
