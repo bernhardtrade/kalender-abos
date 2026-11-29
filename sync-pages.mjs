@@ -4,11 +4,14 @@ import { setTimeout as wait } from 'node:timers/promises';
 
 const render = 'https://ortskalender-abnahme.onrender.com';
 const renderBase = render + '/abos';
-const staticBase = new URL(process.env.PAGES_BASE || 'https://bernhardtrade.github.io/kalender-abos').href.replace(/\/$/, '');
+const pagesUrl = new URL(process.env.PAGES_BASE || 'https://bernhardtrade.github.io/kalender-abos');
+if (!['http:', 'https:'].includes(pagesUrl.protocol)) throw new Error('Ungültige Adresse für GitHub Pages.');
+// Pages may report an HTTP URL before automatic HTTPS redirects are enabled.
+pagesUrl.protocol = 'https:';
+const staticBase = pagesUrl.href.replace(/\/$/, '');
 const town = 'o/pettensiedel';
 const site = process.argv[2] || '_site';
 const sources = [
-  ['index.html', '/abos/', 'text/html', /Ortskalender öffnen/],
   [town + '/index.html', '/abos/' + town + '/', 'text/html', /Veröffentlichte Termine/],
   [town + '/calendar.ics', '/abos/' + town + '/calendar.ics', 'text/calendar', /^BEGIN:VCALENDAR\r?\n[\s\S]*\r?\nEND:VCALENDAR\r?\n$/],
   ['assets/style.css', '/abos/assets/style.css', 'text/css', /font-family:\s*"Roboto Condensed"/],
@@ -16,8 +19,6 @@ const sources = [
   ['impressum/index.html', '/legal', 'text/html', /<h1>Impressum<\/h1>/],
   ['datenschutz/index.html', '/datenschutz', 'text/html', /<h1>Datenschutzerklärung<\/h1>/]
 ];
-if (new URL(staticBase).protocol !== 'https:') throw new Error('GitHub Pages muss HTTPS verwenden.');
-
 async function sourceText([,path,mime,pattern]) {
   const response = await fetch(render + path, {
     redirect: 'error',
@@ -65,8 +66,8 @@ let input;
 for (let attempt = 0; attempt < 4; attempt++) {
   try {
     const read = await Promise.all(sources.map(sourceText));
-    const [abo, ics] = await Promise.all([sourceText(sources[1]), sourceText(sources[2])]);
-    if (abo !== read[1] || ics !== read[2]) throw new Error('Kalender wurde zwischenzeitlich aktualisiert.');
+    const [abo, ics] = await Promise.all([sourceText(sources[0]), sourceText(sources[1])]);
+    if (abo !== read[0] || ics !== read[1]) throw new Error('Kalender wurde zwischenzeitlich aktualisiert.');
     input = read;
     break;
   } catch (error) {
@@ -76,7 +77,9 @@ for (let attempt = 0; attempt < 4; attempt++) {
 }
 
 const website = Object.fromEntries(sources.map(([name], index) => [name, input[index]]));
-for (const file of ['index.html', town + '/index.html']) website[file] = subscriptionHtml(website[file]);
+const calendarPage = subscriptionHtml(website[town + '/index.html']);
+website[town + '/index.html'] = calendarPage;
+website['index.html'] = calendarPage;
 website['impressum/index.html'] = legalHtml(website['impressum/index.html']);
 website['datenschutz/index.html'] = legalHtml(website['datenschutz/index.html'])
   .replace('<h1>Datenschutzerklärung</h1>', '<h1>Datenschutzerklärung</h1>' + pagesPrivacy)
@@ -84,7 +87,6 @@ website['datenschutz/index.html'] = legalHtml(website['datenschutz/index.html'])
     'Render Services, Inc. stellt die Terminverwaltung und die bisherige Abo-Adresse bereit.');
 website['.nojekyll'] = '';
 
-const calendarPage = website[town + '/index.html'];
 if (!calendarPage.includes(staticBase + '/' + town + '/calendar.ics') ||
     !calendarPage.includes(staticBase + '/assets/abo-termine.js') ||
     calendarPage.includes(renderBase) ||

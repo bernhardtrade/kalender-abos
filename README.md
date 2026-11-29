@@ -4,4 +4,4 @@ Dieses Repository stellt den öffentlichen Kalender über GitHub Pages bereit. D
 
 Einstellungen für Pages im Repository unter **Settings → Pages → Source → GitHub Actions** setzen. Der Workflow braucht das eingebaute Repository-Token für Pages. Die Kalenderquelle ist öffentlich und braucht keine Zugangsdaten.
 
-Der Export liefert die Abo-Seite mit Termindetails, die unveränderte ICS-Datei sowie Impressum und Datenschutzerklärung. Bei einem vorübergehenden Fehler der Kalenderquelle bleibt die letzte erfolgreiche Pages-Bereitstellung verfügbar. Die bisherige Abo-Adresse liefert denselben Kalenderstand weiterhin aus der Terminverwaltung.
+Die Domain `eventlaswind-partysiedel.de` öffnet direkt die Abo-Seite. Der Export liefert die Termindetails, die unveränderte ICS-Datei sowie Impressum und Datenschutzerklärung mit HTTPS-Links. Bei einem vorübergehenden Fehler der Kalenderquelle bleibt die letzte erfolgreiche Pages-Bereitstellung verfügbar. Die bisherige Abo-Adresse bei Render liefert den Kalenderstand aus der Terminverwaltung.
