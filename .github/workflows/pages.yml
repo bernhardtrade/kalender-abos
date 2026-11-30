@@ -8,6 +8,7 @@ on:
     - cron: '23 * * * *'
 
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
@@ -35,7 +36,32 @@ jobs:
           PAGES_BASE: ${{ steps.pages.outputs.base_url }}
         run: node sync-pages.mjs
       - uses: actions/upload-pages-artifact@v5.0.0
+        id: upload
         with:
           path: _site
+      - name: Auf das hochgeladene Kalenderpaket warten
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
+        run: |
+          if [[ ! "$PAGES_ARTIFACT_ID" =~ ^[0-9]+$ ]]; then
+            echo '::error::Der Upload hat keine gültige Paket-ID geliefert.'
+            exit 1
+          fi
+
+          # Das Paket kann nach dem Upload kurz in der Actions-Liste fehlen.
+          endpoint="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages"
+          for attempt in {1..6}; do
+            sleep 5
+            if artifact_id=$(timeout 8s gh api "$endpoint" --jq ".artifacts[] | select(.id == $PAGES_ARTIFACT_ID and .expired == false) | .id") &&
+                [[ "$artifact_id" == "$PAGES_ARTIFACT_ID" ]]; then
+              echo "Kalenderpaket $artifact_id nach Abfrage $attempt verfügbar."
+              exit 0
+            fi
+          done
+
+          echo "::error::Kalenderpaket $PAGES_ARTIFACT_ID ist in GitHub Actions noch nicht verfügbar."
+          exit 1
       - uses: actions/deploy-pages@v5.0.1
         id: deployment
