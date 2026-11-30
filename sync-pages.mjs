@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 
@@ -10,6 +10,8 @@ if (!['http:', 'https:'].includes(pagesUrl.protocol)) throw new Error('Ungültig
 pagesUrl.protocol = 'https:';
 const staticBase = pagesUrl.href.replace(/\/$/, '');
 const town = 'o/pettensiedel';
+const calendarUrl = `${staticBase}/${town}/calendar.ics`;
+const copyScript = 'assets/abo-kopieren.js';
 const site = process.argv[2] || '_site';
 const sources = [
   [town + '/index.html', '/abos/' + town + '/', 'text/html', /Veröffentlichte Termine/],
@@ -39,13 +41,26 @@ function legalPaths(html) {
 }
 
 function subscriptionHtml(html) {
-  const sourceAbo = renderBase.replace(/^https:/, 'webcal:');
-  const targetAbo = staticBase.replace(/^https:/, 'webcal:');
+  const appleUrl = calendarUrl.replace(/^https:/, 'webcal:');
   return legalPaths(html.replaceAll(renderBase, staticBase)
-    .replaceAll(sourceAbo, targetAbo)
-    .replaceAll(encodeURIComponent(sourceAbo), encodeURIComponent(targetAbo)))
+    .replace(/<section class="panel"><h2>Kalender abonnieren<\/h2>[\s\S]*?<\/section>/, () => `<section class="panel"><h2>Kalender abonnieren</h2>
+      <p>Abonniere die öffentlichen Termine aus Etlaswind und Pettensiedel kostenlos. Deine Kalender-App ruft neue Termine und Änderungen automatisch ab.</p>
+      <div class="subscribe-links">
+        <a class="button" href="${appleUrl}">Apple Kalender</a>
+        <a class="button" href="https://outlook.live.com/calendar/0/addcalendar">Outlook</a>
+      </div>
+      <p>Wähle in Outlook „Aus dem Internet abonnieren“ und füge die Kalenderadresse ein.</p>
+      <h3>Google Kalender</h3>
+      <p>Kopiere die Kalenderadresse, füge sie in Google Kalender unter „Per URL“ ein und bestätige. Mit demselben Google-Konto kannst du das Abo auch in Samsung Kalender anzeigen.</p>
+      <label>Kalenderadresse<input id="kalenderadresse" readonly value="${calendarUrl}"></label>
+      <div class="subscribe-links">
+        <template id="kopieren-vorlage"><button class="button secondary" id="kalenderadresse-kopieren" type="button">Kalenderadresse kopieren</button></template>
+        <a class="button" href="https://calendar.google.com/calendar/u/0/r/settings/addbyurl" target="_blank" rel="noopener">Per URL in Google Kalender öffnen</a>
+      </div>
+      <span id="kalenderadresse-status" role="status"></span>
+    </section>`))
     .replace(/<script src="[^"]+\/assets\/abo-statistik\.js"[^>]*><\/script>/g, '')
-    .replace('<p>Seitenaufrufe und Abo-Klicks werden als Monatssummen gezählt.</p>', '');
+    .replace('</body>', `<script src="${staticBase}/${copyScript}" defer></script></body>`);
 }
 
 function legalHtml(html) {
@@ -80,6 +95,7 @@ const website = Object.fromEntries(sources.map(([name], index) => [name, input[i
 const calendarPage = subscriptionHtml(website[town + '/index.html']);
 website[town + '/index.html'] = calendarPage;
 website['index.html'] = calendarPage;
+website[copyScript] = await readFile(new URL(`./${copyScript}`, import.meta.url), 'utf8');
 website['impressum/index.html'] = legalHtml(website['impressum/index.html']);
 website['datenschutz/index.html'] = legalHtml(website['datenschutz/index.html'])
   .replace('<h1>Datenschutzerklärung</h1>', '<h1>Datenschutzerklärung</h1>' + pagesPrivacy)
@@ -87,7 +103,7 @@ website['datenschutz/index.html'] = legalHtml(website['datenschutz/index.html'])
     'Render Services, Inc. stellt die Terminverwaltung und die bisherige Abo-Adresse bereit.');
 website['.nojekyll'] = '';
 
-if (!calendarPage.includes(staticBase + '/' + town + '/calendar.ics') ||
+if (!calendarPage.includes(`id="kalenderadresse" readonly value="${calendarUrl}"`) ||
     !calendarPage.includes(staticBase + '/assets/abo-termine.js') ||
     calendarPage.includes(renderBase) ||
     calendarPage.includes('abo-statistik.js')) {
