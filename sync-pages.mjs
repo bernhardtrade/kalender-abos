@@ -12,6 +12,7 @@ const staticBase = pagesUrl.href.replace(/\/$/, '');
 const town = 'o/pettensiedel';
 const calendarUrl = `${staticBase}/${town}/calendar.ics`;
 const copyScript = 'assets/abo-kopieren.js';
+const subscriptionStyles = 'assets/abo-seite.css';
 const site = process.argv[2] || '_site';
 const sources = [
   [town + '/index.html', '/abos/' + town + '/', 'text/html', /Veröffentlichte Termine/],
@@ -45,21 +46,30 @@ function subscriptionHtml(html) {
   return legalPaths(html.replaceAll(renderBase, staticBase)
     .replace(/<section class="panel"><h2>Kalender abonnieren<\/h2>[\s\S]*?<\/section>/, () => `<section class="panel"><h2>Kalender abonnieren</h2>
       <p>Abonniere die öffentlichen Termine aus Etlaswind und Pettensiedel kostenlos. Deine Kalender-App ruft neue Termine und Änderungen automatisch ab.</p>
+      <section class="google-abo" aria-labelledby="google-abo-titel">
+        <h3 id="google-abo-titel">Google Kalender</h3>
+        <p>Für Android und Samsung mit Google-Konto. Kopiere die Kalenderadresse, füge sie unter „Per URL“ ein und bestätige mit „Kalender hinzufügen“.</p>
+        <label>Kalenderadresse<input id="kalenderadresse" readonly value="${calendarUrl}"></label>
+        <div class="subscribe-links">
+          <template id="kopieren-vorlage"><button class="button secondary" id="kalenderadresse-kopieren" type="button">Kalenderadresse kopieren</button></template>
+          <a class="button" href="https://calendar.google.com/calendar/u/0/r/settings/addbyurl" target="_blank" rel="noopener">Per URL in Google Kalender öffnen</a>
+        </div>
+        <span id="kalenderadresse-status" role="status"></span>
+        <p>Falls sich am Handy die Google-Kalender-App öffnet, richte das Abo einmal am Computer im Browser ein.</p>
+        <details>
+          <summary>Termine fehlen am Handy?</summary>
+          <p>Prüfe zuerst in Google Kalender im Browser, ob „Eventlaswind und Partysiedel“ unter „Weitere Kalender“ vorhanden und eingeblendet ist. Verwende am Handy dasselbe Google-Konto und blende den Kalender in der Kalender-App ein.</p>
+          <p>In Samsung Kalender findest du ihn unter „Kalender verwalten“ beim Google-Konto. Falls er dort fehlt, prüfe die Kalender-Synchronisierung für dieses Konto.</p>
+        </details>
+      </section>
       <div class="subscribe-links">
-        <a class="button" href="${appleUrl}">Apple Kalender</a>
-        <a class="button" href="https://outlook.live.com/calendar/0/addcalendar">Outlook</a>
+        <a class="button secondary" href="${appleUrl}">Apple Kalender</a>
+        <a class="button secondary" href="https://outlook.live.com/calendar/0/addcalendar">Outlook</a>
       </div>
       <p>Wähle in Outlook „Aus dem Internet abonnieren“ und füge die Kalenderadresse ein.</p>
-      <h3>Google Kalender</h3>
-      <p>Kopiere die Kalenderadresse, füge sie in Google Kalender unter „Per URL“ ein und bestätige. Mit demselben Google-Konto kannst du das Abo auch in Samsung Kalender anzeigen.</p>
-      <label>Kalenderadresse<input id="kalenderadresse" readonly value="${calendarUrl}"></label>
-      <div class="subscribe-links">
-        <template id="kopieren-vorlage"><button class="button secondary" id="kalenderadresse-kopieren" type="button">Kalenderadresse kopieren</button></template>
-        <a class="button" href="https://calendar.google.com/calendar/u/0/r/settings/addbyurl" target="_blank" rel="noopener">Per URL in Google Kalender öffnen</a>
-      </div>
-      <span id="kalenderadresse-status" role="status"></span>
     </section>`))
     .replace(/<script src="[^"]+\/assets\/abo-statistik\.js"[^>]*><\/script>/g, '')
+    .replace('</head>', `<link rel="stylesheet" href="${staticBase}/${subscriptionStyles}"></head>`)
     .replace('</body>', `<script src="${staticBase}/${copyScript}" defer></script></body>`);
 }
 
@@ -96,6 +106,7 @@ const calendarPage = subscriptionHtml(website[town + '/index.html']);
 website[town + '/index.html'] = calendarPage;
 website['index.html'] = calendarPage;
 website[copyScript] = await readFile(new URL(`./${copyScript}`, import.meta.url), 'utf8');
+website[subscriptionStyles] = await readFile(new URL(`./${subscriptionStyles}`, import.meta.url), 'utf8');
 website['impressum/index.html'] = legalHtml(website['impressum/index.html']);
 website['datenschutz/index.html'] = legalHtml(website['datenschutz/index.html'])
   .replace('<h1>Datenschutzerklärung</h1>', '<h1>Datenschutzerklärung</h1>' + pagesPrivacy)
