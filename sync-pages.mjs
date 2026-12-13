@@ -12,6 +12,8 @@ const staticBase = pagesUrl.href.replace(/\/$/, '');
 const town = 'o/pettensiedel';
 const calendarUrl = `${staticBase}/${town}/calendar.ics`;
 const copyScript = 'assets/abo-kopieren.js';
+const statisticsScript = 'assets/abo-statistik.js';
+const statisticsEndpoint = render + '/stats/subscription';
 const subscriptionStyles = 'assets/abo-seite.css';
 const edelrostLogo = 'assets/logos/edelrost.png';
 const site = process.argv[2] || '_site';
@@ -42,8 +44,11 @@ function legalPaths(html) {
     .replaceAll('href="' + render + '/datenschutz"', 'href="' + staticBase + '/datenschutz/"');
 }
 
-function subscriptionHtml(html) {
+function subscriptionHtml(html, statisticsEnabled) {
   const appleUrl = calendarUrl.replace(/^https:/, 'webcal:');
+  const statisticsTag = statisticsEnabled
+    ? `<script src="${staticBase}/${statisticsScript}" data-endpoint="${statisticsEndpoint}" defer></script>`
+    : '';
   return legalPaths(html.replaceAll(renderBase, staticBase)
     .replace(/<section class="panel"><h2>Kalender abonnieren<\/h2>[\s\S]*?<\/section>/, () => `<section class="panel"><h2>Kalender abonnieren</h2>
       <p>Abonniere die öffentlichen Termine aus Etlaswind und Pettensiedel kostenlos. Deine Kalender-App ruft neue Termine und Änderungen automatisch ab.</p>
@@ -53,7 +58,7 @@ function subscriptionHtml(html) {
         <label>Kalenderadresse<input id="kalenderadresse" readonly value="${calendarUrl}"></label>
         <div class="subscribe-links">
           <template id="kopieren-vorlage"><button class="button secondary" id="kalenderadresse-kopieren" type="button">Kalenderadresse kopieren</button></template>
-          <a class="button" href="https://calendar.google.com/calendar/u/0/r/settings/addbyurl" target="_blank" rel="noopener">Per URL in Google Kalender öffnen</a>
+          <a class="button" href="https://calendar.google.com/calendar/u/0/r/settings/addbyurl" target="_blank" rel="noopener" data-abo="google">Per URL in Google Kalender öffnen</a>
         </div>
         <span id="kalenderadresse-status" role="status"></span>
         <p>Falls sich am Handy die Google-Kalender-App öffnet, richte das Abo einmal am Computer im Browser ein.</p>
@@ -64,14 +69,15 @@ function subscriptionHtml(html) {
         </details>
       </section>
       <div class="subscribe-links">
-        <a class="button secondary" href="${appleUrl}">Apple Kalender</a>
-        <a class="button secondary" href="https://outlook.live.com/calendar/0/addcalendar">Outlook</a>
+        <a class="button secondary" href="${appleUrl}" data-abo="apple">Apple Kalender</a>
+        <a class="button secondary" href="https://outlook.live.com/calendar/0/addcalendar" data-abo="outlook">Outlook</a>
       </div>
       <p>Wähle in Outlook „Aus dem Internet abonnieren“ und füge die Kalenderadresse ein.</p>
+      ${statisticsEnabled ? '<p>Seitenaufrufe und Abo-Klicks werden als Monatssummen gezählt.</p>' : ''}
     </section>`))
     .replace(/<script src="[^"]+\/assets\/abo-statistik\.js"[^>]*><\/script>/g, '')
     .replace('</head>', `<link rel="stylesheet" href="${staticBase}/${subscriptionStyles}"></head>`)
-    .replace('</body>', `<script src="${staticBase}/${copyScript}" defer></script></body>`);
+    .replace('</body>', `<script src="${staticBase}/${copyScript}" defer></script>${statisticsTag}</body>`);
 }
 
 function legalHtml(html) {
@@ -88,13 +94,19 @@ const pagesPrivacy = `<h2>GitHub Pages</h2>
 <p>Die öffentliche Abo-Seite und der dort bereitgestellte Kalenderfeed werden über GitHub Pages von GitHub, Inc. bereitgestellt. Laut GitHub wird beim Besuch die IP-Adresse aus Sicherheitsgründen protokolliert und gespeichert. Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. f DSGVO. Das berechtigte Interesse ist die zuverlässige Bereitstellung der Abo-Seite und des Feeds. Informationen zu weiterer Verarbeitung und Drittlandübermittlungen stehen in der Datenschutzerklärung von GitHub.</p>
 <p><a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">Datenschutzerklärung von GitHub</a></p>`;
 
-let input;
+let website;
 for (let attempt = 0; attempt < 4; attempt++) {
   try {
-    const read = await Promise.all(sources.map(sourceText));
+    const read = Object.fromEntries(await Promise.all(sources.map(async source => [source[0], await sourceText(source)])));
     const [abo, ics] = await Promise.all([sourceText(sources[0]), sourceText(sources[1])]);
-    if (abo !== read[0] || ics !== read[1]) throw new Error('Kalender wurde zwischenzeitlich aktualisiert.');
-    input = read;
+    if (abo !== read[sources[0][0]] || ics !== read[sources[1][0]]) {
+      throw new Error('Kalender wurde zwischenzeitlich aktualisiert.');
+    }
+    if (abo.includes(`src="${renderBase}/${statisticsScript}" data-endpoint="${statisticsEndpoint}"`) &&
+        read['datenschutz/index.html'].includes('<h2>Abo-Statistik</h2>')) {
+      read[statisticsScript] = await sourceText([statisticsScript, '/abos/' + statisticsScript, 'text/javascript', /count\('view'\)/]);
+    }
+    website = read;
     break;
   } catch (error) {
     if (attempt === 3) throw error;
@@ -102,8 +114,7 @@ for (let attempt = 0; attempt < 4; attempt++) {
   }
 }
 
-const website = Object.fromEntries(sources.map(([name], index) => [name, input[index]]));
-const calendarPage = subscriptionHtml(website[town + '/index.html']);
+const calendarPage = subscriptionHtml(website[town + '/index.html'], Boolean(website[statisticsScript]));
 website[town + '/index.html'] = calendarPage;
 website['index.html'] = calendarPage;
 website[copyScript] = await readFile(new URL(`./${copyScript}`, import.meta.url), 'utf8');
@@ -119,7 +130,7 @@ website['.nojekyll'] = '';
 if (!calendarPage.includes(`id="kalenderadresse" readonly value="${calendarUrl}"`) ||
     !calendarPage.includes(staticBase + '/assets/abo-termine.js') ||
     calendarPage.includes(renderBase) ||
-    calendarPage.includes('abo-statistik.js')) {
+    calendarPage.includes(staticBase + '/' + statisticsScript) !== Boolean(website[statisticsScript])) {
   throw new Error('Abo-Links oder Kalenderdateien konnten nicht korrekt umgestellt werden.');
 }
 for (const [name, content] of Object.entries(website)) {
