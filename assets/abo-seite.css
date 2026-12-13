@@ -1,0 +1,29 @@
+.google-abo {
+  background: var(--blue-muted);
+  border: 1px solid var(--line);
+  border-inline-start: .35rem solid var(--ink);
+  border-radius: .35rem;
+  padding: .85rem;
+}
+
+.google-abo h3 {
+  font-size: 1.5rem;
+  margin: 0 0 .4rem;
+}
+
+.google-abo p {
+  margin: .55rem 0;
+}
+
+.google-abo .subscribe-links {
+  margin-block: .55rem;
+}
+
+.google-abo .button {
+  max-width: 100%;
+}
+
+.google-abo summary {
+  cursor: pointer;
+  font-weight: 700;
+}
