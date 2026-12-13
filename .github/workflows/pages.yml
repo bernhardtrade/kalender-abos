@@ -65,3 +65,36 @@ jobs:
           exit 1
       - uses: actions/deploy-pages@v5.0.1
         id: deployment
+
+  snapshot:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: public-snapshot
+      - uses: actions/download-artifact@v8
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/kalender-artifact
+      - name: Öffentlichen Stand für den Kalenderproxy bereitstellen
+        shell: bash
+        run: |
+          snapshot_dir=$(mktemp -d)
+          tar -xf "$RUNNER_TEMP/kalender-artifact/artifact.tar" -C "$snapshot_dir"
+          test -f "$snapshot_dir/index.html"
+          test -f "$snapshot_dir/o/pettensiedel/calendar.ics"
+          git rm -rq --ignore-unmatch .
+          cp -a "$snapshot_dir/." .
+          git add -A
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m 'Öffentlichen Kalenderstand aktualisieren'
+          git push origin HEAD:public-snapshot
