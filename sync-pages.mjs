@@ -13,6 +13,7 @@ const town = 'o/pettensiedel';
 const calendarUrl = `${staticBase}/${town}/calendar.ics`;
 const copyScript = 'assets/abo-kopieren.js';
 const subscriptionStyles = 'assets/abo-seite.css';
+const edelrostLogo = 'assets/logos/edelrost.png';
 const site = process.argv[2] || '_site';
 const sources = [
   [town + '/index.html', '/abos/' + town + '/', 'text/html', /Veröffentlichte Termine/],
@@ -107,6 +108,7 @@ website[town + '/index.html'] = calendarPage;
 website['index.html'] = calendarPage;
 website[copyScript] = await readFile(new URL(`./${copyScript}`, import.meta.url), 'utf8');
 website[subscriptionStyles] = await readFile(new URL(`./${subscriptionStyles}`, import.meta.url), 'utf8');
+website[edelrostLogo] = await readFile(new URL(`./${edelrostLogo}`, import.meta.url));
 website['impressum/index.html'] = legalHtml(website['impressum/index.html']);
 website['datenschutz/index.html'] = legalHtml(website['datenschutz/index.html'])
   .replace('<h1>Datenschutzerklärung</h1>', '<h1>Datenschutzerklärung</h1>' + pagesPrivacy)
