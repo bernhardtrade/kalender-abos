@@ -405,18 +405,39 @@ STATUS:CONFIRMED
 END:VEVENT
 BEGIN:VEVENT
 UID:c49f5c37-a6a3-44f8-9eb3-6a85b6604784@ortskalender-abnahme.onrender.com
-DTSTAMP:20261129T084743Z
-LAST-MODIFIED:20261129T084743Z
-SEQUENCE:1
-DTSTART;VALUE=DATE:20270717
-DTEND;VALUE=DATE:20270719
+DTSTAMP:20261216T201333Z
+LAST-MODIFIED:20261216T201333Z
+SEQUENCE:3
+DTSTART:20270717T070000Z
+DTEND:20270717T220000Z
 URL:https://eventlaswind-partysiedel.de/o/pettensiedel/#termin-c49f5c37-a6a
  3-44f8-9eb3-6a85b6604784
-SUMMARY:REWE-Binder-Cup
+SUMMARY:REWE-Binder-Cup – Samstag
 LOCATION:
-DESCRIPTION:ASV Pettensiedel e.V.\n\nDetails im Ortskalender\nhttps://event
- laswind-partysiedel.de/o/pettensiedel/#termin-c49f5c37-a6a3-44f8-9eb3-6a85
- b6604784
+DESCRIPTION:ASV Pettensiedel e.V.\nTagesprogramm Samstag\n09:00–11:30 Uhr
+ : F1\n12:00–14:30 Uhr: F3\n15:30–20:30 Uhr: Gauditurnier\nAb 21:00 Uhr
+ : DJ + Barbetrieb\n\nDas Sonntagsprogramm findest du im Kalendereintrag 
+ „REWE-Binder-Cup – Sonntag“ am 18.07.2027.\n\nDetails im Ortskalende
+ r\nhttps://eventlaswind-partysiedel.de/o/pettensiedel/#termin-c49f5c37-a6a
+ 3-44f8-9eb3-6a85b6604784
+STATUS:CONFIRMED
+END:VEVENT
+BEGIN:VEVENT
+UID:a04795b4-d9ca-4db8-afc7-cbbd31fc6363@ortskalender-abnahme.onrender.com
+DTSTAMP:20261216T201334Z
+LAST-MODIFIED:20261216T201334Z
+SEQUENCE:2
+DTSTART:20270718T070000Z
+DTEND:20270718T160000Z
+URL:https://eventlaswind-partysiedel.de/o/pettensiedel/#termin-a04795b4-d9c
+ a-4db8-afc7-cbbd31fc6363
+SUMMARY:REWE-Binder-Cup – Sonntag
+LOCATION:
+DESCRIPTION:ASV Pettensiedel e.V.\nTagesprogramm Sonntag\n09:00–11:30 Uhr
+ : E3\n12:00–14:30 Uhr: E1\n15:00–17:30 Uhr: D Mädels\n\nDas Samstagsp
+ rogramm findest du im Kalendereintrag „REWE-Binder-Cup – Samstag“ am
+  17.07.2027.\n\nDetails im Ortskalender\nhttps://eventlaswind-partysiedel.
+ de/o/pettensiedel/#termin-a04795b4-d9ca-4db8-afc7-cbbd31fc6363
 STATUS:CONFIRMED
 END:VEVENT
 BEGIN:VEVENT
